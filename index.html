@@ -1,0 +1,302 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Validación Dinámica de Formulario</title>
+    <style>
+        :root {
+            --primary-color: #4a90e2;
+            --success-color: #2ecc71;
+            --error-color: #e74c3c;
+            --bg-color: #f4f7f6;
+            --text-color: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            background-color: #fff;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 450px;
+        }
+
+        h2 {
+            text-align: center;
+            color: var(--text-color);
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.2rem;
+            position: relative;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 1rem;
+            box-sizing: border-box;
+            transition: border-color 0.3s ease;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--primary-color);
+        }
+
+        /* Estilos de validación */
+        input.invalid {
+            border-color: var(--error-color);
+        }
+
+        input.valid {
+            border-color: var(--success-color);
+        }
+
+        .error-message {
+            color: var(--error-color);
+            font-size: 0.75rem;
+            margin-top: 4px;
+            height: 14px; /* Evita saltos de layout */
+            visibility: hidden;
+        }
+
+        .error-message.visible {
+            visibility: visible;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 1rem;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        button[type="submit"] {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        button[type="submit"]:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        button[type="reset"] {
+            background-color: #95a5a6;
+            color: white;
+        }
+
+        button:hover:not(:disabled) {
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+
+        /* Mensaje de éxito */
+        #success-toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background-color: var(--success-color);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 8px;
+            display: none;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>Registro de Usuario</h2>
+        <form id="registrationForm">
+            <!-- Nombre -->
+            <div class="form-group">
+                <label for="name">Nombre Completo</label>
+                <input type="text" id="name" placeholder="Mínimo 3 caracteres">
+                <div class="error-message" id="nameError">El nombre debe tener al menos 3 caracteres.</div>
+            </div>
+
+            <!-- Email -->
+            <div class="form-group">
+                <label for="email">Correo Electrónico</label>
+                <input type="email" id="email" placeholder="ejemplo@correo.com">
+                <div class="error-message" id="emailError">Formato de correo inválido.</div>
+            </div>
+
+            <!-- Edad -->
+            <div class="form-group">
+                <label for="age">Edad</label>
+                <input type="number" id="age" placeholder="Debes ser mayor de 18">
+                <div class="error-message" id="ageError">Debes ser mayor o igual a 18 años.</div>
+            </div>
+
+            <!-- Contraseña -->
+            <div class="form-group">
+                <label for="password">Contraseña</label>
+                <input type="password" id="password" placeholder="8+ caracteres, número y símbolo">
+                <div class="error-message" id="passwordError">Mín. 8 caracteres, 1 número y 1 símbolo.</div>
+            </div>
+
+            <!-- Confirmar Contraseña -->
+            <div class="form-group">
+                <label for="confirmPassword">Confirmar Contraseña</label>
+                <input type="password" id="confirmPassword" placeholder="Repite tu contraseña">
+                <div class="error-message" id="confirmPasswordError">Las contraseñas no coinciden.</div>
+            </div>
+
+            <div class="buttons">
+                <button type="submit" id="submitBtn" disabled>Enviar Registro</button>
+                <button type="reset" id="resetBtn">Reiniciar</button>
+            </div>
+        </form>
+    </div>
+
+    <div id="success-toast">✅ Formulario enviado con éxito</div>
+
+    <script>
+        const form = document.getElementById('registrationForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const toast = document.getElementById('success-toast');
+
+        // Campos
+        const inputs = {
+            name: document.getElementById('name'),
+            email: document.getElementById('email'),
+            age: document.getElementById('age'),
+            password: document.getElementById('password'),
+            confirmPassword: document.getElementById('confirmPassword')
+        };
+
+        // Reglas de validación
+        const validators = {
+            name: (val) => val.trim().length >= 3,
+            email: (val) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
+            age: (val) => val !== '' && parseInt(val) >= 18,
+            password: (val) => {
+                const hasNumber = /\d/.test(val);
+                const hasSpecial = /[!@#$%^&*(),.?":{}|<>]/.test(val);
+                return val.length >= 8 && hasNumber && hasSpecial;
+            },
+            confirmPassword: (val) => val === inputs.password.value && val !== ''
+        };
+
+        // Función para validar un campo individual
+        function validateField(fieldId) {
+            const value = inputs[fieldId].value;
+            const isValid = validators[fieldId](value);
+            const errorElement = document.getElementById(`${fieldId}Error`);
+            const inputElement = inputs[fieldId];
+
+            if (value === "") {
+                // Estado neutral si está vacío (opcional, podrías dejarlo inválido)
+                inputElement.classList.remove('valid', 'invalid');
+                errorElement.classList.remove('visible');
+                return false;
+            }
+
+            if (isValid) {
+                inputElement.classList.remove('invalid');
+                inputElement.classList.add('valid');
+                errorElement.classList.remove('visible');
+            } else {
+                inputElement.classList.remove('valid');
+                inputElement.classList.add('invalid');
+                errorElement.classList.add('visible');
+            }
+
+            return isValid;
+        }
+
+        // Función para verificar el estado global del formulario
+        function checkFormValidity() {
+            const isNameValid = validators.name(inputs.name.value);
+            const isEmailValid = validators.email(inputs.email.value);
+            const isAgeValid = validators.age(inputs.age.value);
+            const isPasswordValid = validators.password(inputs.password.value);
+            const isConfirmValid = validators.confirmPassword(inputs.confirmPassword.value);
+
+            const allValid = isNameValid && isEmailValid && isAgeValid && isPasswordValid && isConfirmValid;
+            submitBtn.disabled = !allValid;
+        }
+
+        // Agregar Event Listeners a cada input
+        Object.keys(inputs).forEach(key => {
+            inputs[key].addEventListener('input', () => {
+                validateField(key);
+                // Si cambiamos la contraseña, re-validamos la confirmación automáticamente
+                if (key === 'password') validateField('confirmPassword');
+                checkFormValidity();
+            });
+        });
+
+        // Manejo del Envío
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            // Mostrar confirmación
+            toast.style.display = 'block';
+            setTimeout(() => {
+                toast.style.display = 'none';
+            }, 3000);
+
+            // Reiniciar formulario visualmente después del éxito
+            console.log("Datos enviados:", {
+                nombre: inputs.name.value,
+                email: inputs.email.value,
+                edad: inputs.age.value
+            });
+            form.reset();
+            resetVisuals();
+        });
+
+        // Manejo del Reset
+        form.addEventListener('reset', () => {
+            setTimeout(resetVisuals, 10); // Timeout pequeño para esperar que el reset limpie los campos
+        });
+
+        function resetVisuals() {
+            Object.values(inputs).forEach(input => {
+                input.classList.remove('valid', 'invalid');
+            });
+            document.querySelectorAll('.error-message').forEach(err => {
+                err.classList.remove('visible');
+            });
+            submitBtn.disabled = true;
+        }
+    </script>
+</body>
+</html>  
